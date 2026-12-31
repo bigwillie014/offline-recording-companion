@@ -10,7 +10,7 @@ On a Mac with Xcode 16 or later, Python 3, and an installed iOS 17 or later iPho
 python3 tools/check_demo.py
 ```
 
-The script creates a fresh iPhone simulator, builds the app, and starts the included sample server on an available loopback port.
+The script creates a fresh iPhone simulator, builds the app, and starts the included sample server on an available loopback port. The simulator needs an active media output to finish audio playback. The manual **Offline playback** GitHub Actions workflow also runs this walkthrough on a disposable Mac.
 
 1. The UI test taps **Save recording**. The runner compares the archived WAV byte for byte with the source and verifies the saved text.
 2. The app terminates. The runner stops the source process and verifies that its port refuses connections.

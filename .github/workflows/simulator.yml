@@ -1,0 +1,51 @@
+name: Offline playback
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  walkthrough:
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Ensure the disposable runner has a media output
+        run: |
+          if ! system_profiler SPAudioDataType | grep -q 'Default Output Device: Yes'; then
+            brew install switchaudio-osx
+            brew install --cask blackhole-2ch
+            sudo killall coreaudiod || true
+            for try in {1..20}; do
+              if SwitchAudioSource -s "BlackHole 2ch" -t output; then break; fi
+              sleep 2
+            done
+            test "$(SwitchAudioSource -c -t output)" = "BlackHole 2ch"
+          fi
+      - name: Save, disconnect, relaunch and play
+        run: python3 -u tools/check_demo.py --results "$RUNNER_TEMP/results"
+      - name: Extract the offline playback screenshot
+        run: |
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/results/offline.xcresult" --output-path "$RUNNER_TEMP/attachments"
+          python3 - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          source = root / "attachments"
+          groups = json.loads((source / "manifest.json").read_text())
+          images = [source / a["exportedFileName"] for g in groups for a in g["attachments"]
+                    if a["suggestedHumanReadableName"].startswith("Offline archive after playback")
+                    and a["exportedFileName"].lower().endswith(".png")]
+          if len(images) != 1:
+              raise RuntimeError("Expected one offline playback screenshot.")
+          shutil.copyfile(images[0], root / "offline-playback.png")
+          PY
+      - name: Keep the simulator screenshot
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: offline-playback
+          path: ${{ runner.temp }}/offline-playback.png
+          if-no-files-found: error
