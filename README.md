@@ -14,7 +14,7 @@ The script creates a fresh iPhone simulator, builds the app, and starts the incl
 
 1. The UI test taps **Save recording**. The runner compares the archived WAV byte for byte with the source and verifies the saved text.
 2. The app terminates. The runner stops the source process and verifies that its port refuses connections.
-3. A second UI test relaunches the app on the same simulator. It checks **Source offline**, the transcript, and the answer. It taps **Play recording** and waits for the audio player's successful completion callback.
+3. A second UI test relaunches the app on the same simulator. It checks **Source offline**, the transcript, and the answer. It taps **Play recording** and waits for the audio player's end-of-item notification.
 4. The runner rechecks the archived files, requires zero skipped tests, and removes the simulator it created.
 
 To keep the XCTest results and the offline playback screenshot, supply a new output directory, for example `python3 tools/check_demo.py --results ~/Desktop/RecordingResults`.
@@ -27,6 +27,6 @@ Run `python3 Fixture/serve.py`, open `RecordingCompanion.xcodeproj` in Xcode, an
 
 The app validates the length and PCM format of the downloaded WAV and computes its waveform from the audio samples. It writes audio and metadata into a staging directory under Application Support, then moves the completed entry into the archive. Both files use iOS complete file protection, and the archive is excluded from backup. Relaunch reads the local archive independently of the source connection.
 
-The sample WAV lives only in the loopback server's fixture directory. Playback opens the copy in the app's data container with `AVAudioPlayer`. Simulator verification observes the player's completion callback and file integrity. Speaker listening is a separate physical-device check.
+The sample WAV lives only in the loopback server's fixture directory. Playback opens the copy in the app's data container with `AVPlayer`. Simulator verification observes the player's end-of-item notification and file integrity. Speaker listening is a separate physical-device check.
 
 [Archive implementation](Companion/Recording.swift) · [Source and playback](Companion/Library.swift) · [Simulator tests](UITests/ArchiveWalkthrough.swift)

@@ -2,7 +2,7 @@ import AVFoundation
 import SwiftUI
 
 @MainActor
-final class Library: NSObject, ObservableObject, AVAudioPlayerDelegate {
+final class Library: ObservableObject {
     @Published private(set) var saved: SavedClip?
     @Published private(set) var available: Clip?
     @Published private(set) var sourceStatus = "Checking source"
@@ -11,11 +11,13 @@ final class Library: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published var problem: String?
 
     private let archive = Archive()
-    private var player: AVAudioPlayer?
+    private var player: AVPlayer?
+    private var playbackObservers: [NSObjectProtocol] = []
+    private var timeControl: NSKeyValueObservation?
     private let session: URLSession
     private let origin: URL
 
-    override init() {
+    init() {
         let specifiedPort = UserDefaults.standard.integer(forKey: "sample-port")
         let port = (1...65535).contains(specifiedPort) ? specifiedPort : 8729
         origin = URL(string: "http://localhost:" + String(port))!
@@ -24,7 +26,6 @@ final class Library: NSObject, ObservableObject, AVAudioPlayerDelegate {
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
         config.timeoutIntervalForRequest = 4
         session = URLSession(configuration: config)
-        super.init()
         do { saved = try archive.load() } catch { problem = error.localizedDescription }
     }
 
@@ -60,31 +61,40 @@ final class Library: NSObject, ObservableObject, AVAudioPlayerDelegate {
         } catch { problem = error.localizedDescription }
     }
 
+    var playingOrPreparing: Bool { player != nil }
+
     func play() {
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback)
-            try session.setActive(true)
-            let audio = try AVAudioPlayer(contentsOf: archive.audioURL)
-            audio.delegate = self
-            player = audio
-            guard audio.prepareToPlay(), audio.play() else { throw RecordingError.invalidWave }
-            playback = "Playing from archive"
-            problem = nil
-        } catch { finish(success: false); problem = error.localizedDescription }
+        guard player == nil else { return }
+        let item = AVPlayerItem(url: archive.audioURL)
+        let audio = AVPlayer(playerItem: item)
+        player = audio
+        problem = nil
+        playback = "Preparing playback"
+        let center = NotificationCenter.default
+        playbackObservers = [
+            center.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.finish(success: true) }
+            },
+            center.addObserver(forName: .AVPlayerItemFailedToPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.finish(success: false) }
+            }
+        ]
+        timeControl = audio.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
+            if player.timeControlStatus == .playing {
+                Task { @MainActor in
+                    if self?.player === player { self?.playback = "Playing from archive" }
+                }
+            }
+        }
+        audio.playImmediately(atRate: 1)
     }
 
     private func finish(success: Bool) {
-        playback = success ? "Playback complete" : "Playback failed"
+        for token in playbackObservers { NotificationCenter.default.removeObserver(token) }
+        playbackObservers.removeAll()
+        timeControl = nil
         player = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
-
-    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        Task { @MainActor in self.finish(success: flag) }
-    }
-
-    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
-        Task { @MainActor in self.finish(success: false) }
+        playback = success ? "Playback complete" : "Playback failed"
+        if !success { problem = "The archived recording could not be played." }
     }
 }

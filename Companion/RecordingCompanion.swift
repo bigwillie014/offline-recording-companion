@@ -68,7 +68,7 @@ struct LibraryView: View {
             HStack {
                 Button { library.play() } label: {
                     Label("Play recording", systemImage: "play.fill")
-                }.buttonStyle(.borderedProminent).disabled(library.playback == "Playing from archive")
+                }.buttonStyle(.borderedProminent).disabled(library.playingOrPreparing)
                 Text(library.playback).font(.caption).accessibilityIdentifier("playbackState")
             }
             Divider()

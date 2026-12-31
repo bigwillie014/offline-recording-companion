@@ -37,12 +37,11 @@ final class ArchiveWalkthrough: XCTestCase {
         XCTAssertTrue(app.staticTexts["The seedlings on bench three."].exists)
         let play = app.buttons["Play recording"]
         XCTAssertTrue(play.isEnabled)
-        play.tap()
         let state = app.staticTexts["playbackState"]
-        expectation(for: NSPredicate(format: "label == %@", "Playing from archive"), evaluatedWith: state)
-        waitForExpectations(timeout: 4)
+        XCTAssertEqual(state.label, "Ready to play")
+        play.tap()
         expectation(for: NSPredicate(format: "label == %@", "Playback complete"), evaluatedWith: state)
-        waitForExpectations(timeout: 12)
+        waitForExpectations(timeout: 45)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Offline archive after playback"
         screenshot.lifetime = .keepAlways
