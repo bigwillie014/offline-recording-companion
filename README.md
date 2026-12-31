@@ -2,6 +2,10 @@
 
 A SwiftUI iPhone app that saves a recording with its transcript and answer, then plays the local WAV after the source goes offline. The demo follows one fictional greenhouse inspection. The clip is synthesized speech and the answer is fixture text.
 
+<img src="docs/offline-playback.png" width="320" alt="The iPhone simulator shows Source offline, the saved transcript and answer, and Playback complete.">
+
+Both UI tests passed from a clean checkout with zero skips. The runner confirmed the source port was closed and the archived WAV was byte-identical before and after playback. [Simulator verification run](https://github.com/bigwillie014/offline-recording-companion/actions/runs/52885323688)
+
 ## Run the verified walkthrough
 
 On a Mac with Xcode 16 or later, Python 3, and an installed iOS 17 or later iPhone simulator runtime, run this command from the repository root.
